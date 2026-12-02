@@ -78,12 +78,12 @@ INSERT INTO COURSE VALUES
 (005, 'Computer Economics', 'CS');
 
 INSERT INTO ENROLL VALUES
-('01HF235', 001, 5, 85),
-('01HF354', 002, 6, 87),
-('01HF254', 003, 3, 95),
-('01HF653', 004, 3, 80),
-('01HF234', 005, 5, 75),
-('01HF699', 001, 6, 90);
+('S001', 001, 5, 85),
+('S002', 002, 6, 87),
+('S003', 003, 3, 95),
+('S004', 004, 3, 80),
+('S005', 005, 5, 75),
+('S001', 001, 6, 90);
 
 INSERT INTO TEXT VALUES
 (241563, 'Operating Systems', 'Pearson', 'Silberschatz'),
@@ -125,7 +125,7 @@ SELECT course, book_ISBN, title
 FROM BOOK_ADOPTION 
 JOIN COURSE USING(course) 
 JOIN TEXT USING(book_ISBN) 
-WHERE dept="CS" 
+WHERE dept = 'CS'
 AND course IN (
     SELECT course
     FROM BOOK_ADOPTION 
@@ -154,8 +154,12 @@ FROM STUDENT S
 JOIN ENROLL E ON S.regno = E.regno
 JOIN COURSE C ON E.course = C.course
 WHERE C.cname = 'DBMS'
-ORDER BY E.marks DESC
-LIMIT 1;
+AND E.marks = (
+    SELECT MAX(E2.marks)
+    FROM ENROLL E2
+    JOIN COURSE C2 ON C2.course = E2.course
+    WHERE C2.cname = 'DBMS'
+);
 
 -- 5. Create a view to display all the courses opted by a student along with marks obtained.
 CREATE OR REPLACE VIEW StudentCourses AS

@@ -107,8 +107,11 @@ INSERT INTO Participated VALUES
 SELECT * FROM Participated;
 
 -- 1. Find the total number of people who owned cars that were involved in accidents in 2021.
-SELECT COUNT(driver_id) FROM Participated p, Accident a
-WHERE p.report_no = a.report_no AND a.acc_date LIKE '2021%';
+SELECT COUNT(DISTINCT o.driver_id) AS people_count
+FROM Owns o
+JOIN Participated p ON p.driver_id = o.driver_id AND p.regno = o.regno
+JOIN Accident a ON a.report_no = p.report_no
+WHERE YEAR(a.acc_date) = 2021;
 
 -- 2. Find the number of accidents in which the cars belonging to “Smith” were involved.
 SELECT COUNT(DISTINCT a.report_no) FROM Accident a
@@ -123,10 +126,14 @@ SELECT * FROM Accident WHERE report_no = 43633;
 SELECT * FROM Participated WHERE report_no = 43633;
 
 -- 4. Delete the Mazda belonging to “Smith”.
-DELETE FROM Car WHERE model = 'Mazda' AND regno IN (
-SELECT Car.regno FROM Person p, Owns o
-WHERE p.driver_id = o.driver_id AND p.name = 'Smith'
-);
+DELETE FROM Car
+WHERE model = 'Mazda'
+  AND regno IN (
+      SELECT o.regno
+      FROM Owns o
+      JOIN Person p ON p.driver_id = o.driver_id
+      WHERE p.name = 'Smith'
+  );
 SELECT * FROM Car;
 
 -- 5. Update the damage amount for the car with license number “KA01AB1234” in the accident with report number 43627.
@@ -135,8 +142,9 @@ SELECT * FROM Participated WHERE report_no = 43627 AND regno = 'KA01AB1234';
 
 -- 6. A view that shows models and year of cars that are involved in accident.
 CREATE VIEW AccidentCars AS
-SELECT DISTINCT c.model, c.year FROM Car c, Participated p, Owns o
-WHERE p.driver_id = o.driver_id;
+SELECT DISTINCT c.model, c.year
+FROM Car c
+JOIN Participated p ON p.regno = c.regno;
 
 SELECT * FROM AccidentCars;
 
@@ -146,15 +154,20 @@ CREATE TRIGGER PreventParticipation
 BEFORE INSERT ON Participated
 FOR EACH ROW
 BEGIN
-IF 3 <= (SELECT COUNT(*) FROM Participated p, Accident a 
-WHERE p.report_no = a.report_no 
-AND p.driver_id = NEW.driver_id 
-AND YEAR(a.acc_date) = (SELECT YEAR(acc_date) 
-FROM Accident WHERE report_no = NEW.report_no))
+IF (SELECT COUNT(*)
+    FROM Participated p
+    JOIN Accident a ON a.report_no = p.report_no
+    WHERE p.driver_id = NEW.driver_id
+      AND YEAR(a.acc_date) = (
+          SELECT YEAR(acc_date)
+          FROM Accident
+          WHERE report_no = NEW.report_no
+      )) >= 3
 THEN
 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Driver cannot participate in more than 3 accidents in a given year.';
 END IF;
-END; //
+END//
+DELIMITER ;
 -- check
 INSERT INTO Accident VALUES (43634, '2021-05-10', 'Location7');
 INSERT INTO Participated VALUES ('D101', 'KA01AB1234', 43634, 6000);
